@@ -5,8 +5,34 @@ import { pushStdin, resetEvents } from './shared.js';
 
 const send = (msg) => self.postMessage(msg);
 
+// Warm the toolchain as soon as the worker starts so the first Run doesn't pay
+// the full download/compile cost (and so the service worker can cache it).
+const WARM = ['sysroot.tar', 'simplecpp.pch', 'simplecpp-ofast.pch', 'clang.wasm', 'clang.js', 'lld.wasm', 'lld.js'];
+if (self.caches) {
+  const base = new URL('../toolchain/', import.meta.url);
+  caches.open('simplecpp-toolchain-v1').then(async (cache) => {
+    await Promise.all(WARM.map(async (name) => {
+      const u = new URL(name, base).href;
+      if (await cache.match(u)) return;
+      try { const r = await fetch(u); if (r.ok) await cache.put(u, r); } catch {}
+    }));
+  }).catch(() => {});
+}
+
+async function warmToolchain() {
+  if (!self.caches) return;
+  const base = new URL('../toolchain/', import.meta.url);
+  const cache = await caches.open('simplecpp-toolchain-v2');
+  await Promise.all(WARM.map(async (name) => {
+    const u = new URL(name, base).href;
+    if (await cache.match(u)) return;
+    try { const r = await fetch(u); if (r.ok) await cache.put(u, r); } catch {}
+  }));
+}
+
 self.onmessage = async (e) => {
   const msg = e.data;
+  if (msg.type === 'warm') { warmToolchain().catch(() => {}); return; }
   if (msg.type !== 'run') return;
   const { files, eventSab, stdinSab, initialStdin, quality, sanitize } = msg;
   const t0 = performance.now();

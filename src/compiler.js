@@ -15,9 +15,26 @@ for (const [key, value] of Object.entries(rawHeaders)) {
 const url = (name) => new URL('../toolchain/' + name, import.meta.url).href;
 let sysrootPromise;
 const pchCache = new Map();
-function sysroot() { return (sysrootPromise ??= fetch(url('sysroot.tar')).then(r => r.arrayBuffer())); }
+const TOOLCHAIN_CACHE = 'simplecpp-toolchain-v2';
+
+async function cachedFetchBytes(name) {
+  const href = url(name);
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(TOOLCHAIN_CACHE);
+      const hit = await cache.match(href);
+      if (hit) return hit.arrayBuffer();
+      const response = await fetch(href);
+      if (response.ok) cache.put(href, response.clone());
+      return response.arrayBuffer();
+    } catch { /* fall through to plain fetch */ }
+  }
+  return fetch(href).then(r => r.arrayBuffer());
+}
+
+function sysroot() { return (sysrootPromise ??= cachedFetchBytes('sysroot.tar')); }
 function pch(name) {
-  if (!pchCache.has(name)) pchCache.set(name, fetch(url(name)).then(r => r.arrayBuffer()));
+  if (!pchCache.has(name)) pchCache.set(name, cachedFetchBytes(name));
   return pchCache.get(name);
 }
 
@@ -66,12 +83,13 @@ function stripAnsi(s) {
 export async function compileProject(files, onStatus = () => {}, options = {}) {
   const quality = !!options.quality;
   const sanitize = !!options.sanitize;
-  onStatus('Starting C++ compiler…');
   let lldErr = '';
+  const needsPch = quality ? 'simplecpp-ofast.pch' : 'simplecpp.pch';
   const [sysrootBytes, pchBytes] = await Promise.all([
-    sysroot(), pch(quality ? 'simplecpp-ofast.pch' : 'simplecpp.pch'),
+    sysroot(), pch(needsPch),
   ]);
 
+  onStatus('Loading compiler…');
   const lld = await LLD({
     thisProgram: 'wasm-ld',
     locateFile: (f) => url(f),

@@ -24,7 +24,9 @@ async function waitFor(pattern, timeout = 90000) {
 const waitFinished = () => waitFor(/Finished in|failed|error/i);
 
 await page.goto(base, { waitUntil: 'load' });
-await page.waitForSelector('#editor .cm-content');
+// The service worker may reload the page once on first visit to take control.
+await page.waitForTimeout(1500);
+await page.waitForSelector('#editor .cm-content', { timeout: 30000 });
 check('cross-origin isolated (SharedArrayBuffer available)',
   await page.evaluate(() => typeof SharedArrayBuffer !== 'undefined'));
 check('page title is Simplecpp', (await page.title()) === 'Simplecpp');

@@ -8,7 +8,12 @@ errors on a separate tab.
 **Everything runs in the browser.** Clang and LLD are compiled to WebAssembly
 (via [`browsercc`](https://github.com/BertalanD/browsercc)) and the WASI runtime,
 graphics bridge and event loop are plain JavaScript in a Web Worker. There is no
-backend, no remote compile service, and no server-side execution.
+backend, no remote compile service, and no server-side execution. After the
+first visit, a service worker caches the app shell and compiler toolchain so
+the IDE can be opened and used again offline. Hashed build assets are
+cache-first, while `index.html`, the service worker and toolchain files are
+served from cache and revalidated in the background, so updates are picked up
+on the next reload without breaking offline use.
 
 ## Quick start
 

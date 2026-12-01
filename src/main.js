@@ -487,12 +487,17 @@ function createWorker() {
 }
 let worker = createWorker();
 
+// Ask the worker to warm toolchain assets into Cache Storage. This runs
+// opportunistically in the background and does not block the UI.
+worker.postMessage({ type: 'warm' });
+
 function stop() {
   if (!running) return;
   // There is no safe way to interrupt a running WebAssembly call: terminating
   // the worker is the only reliable stop, so replace it with a fresh one.
   worker.terminate();
   worker = createWorker();
+  worker.postMessage({ type: 'warm' });
   running = false;
   $('run').disabled = false;
   $('stop').disabled = true;

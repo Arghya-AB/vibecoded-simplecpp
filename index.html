@@ -9,17 +9,42 @@
       // GitHub Pages serves static files without custom headers. The service
       // worker supplies COOP/COEP so SharedArrayBuffer stays available there.
       // Local dev/preview already sends the headers, so skip it in that case.
-      if (!crossOriginIsolated && 'serviceWorker' in navigator) {
+      // Always register the SW: on GitHub Pages it also provides COOP/COEP
+      // headers; everywhere else it serves a full offline cache.
+      if ('serviceWorker' in navigator) {
         var scope = new URL('./', location.href).href;
         navigator.serviceWorker.register(new URL('coi-serviceworker.js', scope).href, { scope: scope })
-          .then(function () { return navigator.serviceWorker.ready; })
-          .then(function () {
-            if (!navigator.serviceWorker.controller && !sessionStorage.getItem('coi-sw-reload')) {
-              sessionStorage.setItem('coi-sw-reload', '1');
-              location.reload();
+          .then(function (reg) {
+            var hadController = !!navigator.serviceWorker.controller;
+            // First install: reload so the SW controls the page and supplies
+            // COOP/COEP headers needed for SharedArrayBuffer.
+            if (!hadController && !sessionStorage.getItem('coi-sw-reload')) {
+              navigator.serviceWorker.addEventListener('controllerchange', function () {
+                if (sessionStorage.getItem('coi-sw-reload')) return;
+                sessionStorage.setItem('coi-sw-reload', '1');
+                location.reload();
+              });
             }
+            // Update: activate the new SW and reload once so assets/SW stay in sync.
+            var refreshing = false;
+            function promptUpdate(worker) {
+              if (!worker) return;
+              worker.addEventListener('statechange', function () {
+                if (worker.state !== 'installed') return;
+                if (!navigator.serviceWorker.controller) return;
+                worker.postMessage({ type: 'SKIP_WAITING' });
+              });
+            }
+            if (reg.waiting && hadController) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            reg.addEventListener('updatefound', function () { promptUpdate(reg.installing); });
+            navigator.serviceWorker.addEventListener('controllerchange', function () {
+              if (!hadController || refreshing) return;
+              refreshing = true;
+              location.reload();
+            });
+            return navigator.serviceWorker.ready;
           })
-          .catch(function () { /* Static hosting still works without isolation. */ });
+          .catch(function () { /* Local/offline-only mode still works. */ });
       }
     </script>
   </head>
