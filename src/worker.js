@@ -10,7 +10,7 @@ const send = (msg) => self.postMessage(msg);
 const WARM = ['sysroot.tar', 'simplecpp.pch', 'simplecpp-ofast.pch', 'clang.wasm', 'clang.js', 'lld.wasm', 'lld.js'];
 if (self.caches) {
   const base = new URL('../toolchain/', import.meta.url);
-  caches.open('simplecpp-toolchain-v1').then(async (cache) => {
+  caches.open('simplecpp-toolchain-v2').then(async (cache) => {
     await Promise.all(WARM.map(async (name) => {
       const u = new URL(name, base).href;
       if (await cache.match(u)) return;
