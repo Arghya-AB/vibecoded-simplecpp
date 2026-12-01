@@ -16,30 +16,20 @@
         navigator.serviceWorker.register(new URL('coi-serviceworker.js', scope).href, { scope: scope })
           .then(function (reg) {
             var hadController = !!navigator.serviceWorker.controller;
-            // First install: reload so the SW controls the page and supplies
-            // COOP/COEP headers needed for SharedArrayBuffer.
-            if (!hadController && !sessionStorage.getItem('coi-sw-reload')) {
-              navigator.serviceWorker.addEventListener('controllerchange', function () {
-                if (sessionStorage.getItem('coi-sw-reload')) return;
-                sessionStorage.setItem('coi-sw-reload', '1');
-                location.reload();
-              });
-            }
-            // Update: activate the new SW and reload once so assets/SW stay in sync.
             var refreshing = false;
             function promptUpdate(worker) {
               if (!worker) return;
               worker.addEventListener('statechange', function () {
-                if (worker.state !== 'installed') return;
-                if (!navigator.serviceWorker.controller) return;
-                worker.postMessage({ type: 'SKIP_WAITING' });
+                if (worker.state === 'installed') worker.postMessage({ type: 'SKIP_WAITING' });
               });
             }
-            if (reg.waiting && hadController) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
             reg.addEventListener('updatefound', function () { promptUpdate(reg.installing); });
             navigator.serviceWorker.addEventListener('controllerchange', function () {
-              if (!hadController || refreshing) return;
+              if (refreshing) return;
               refreshing = true;
+              // First install needs a reload to get COOP/COEP; updates reload to
+              // keep app shell and cached assets in sync.
               location.reload();
             });
             return navigator.serviceWorker.ready;

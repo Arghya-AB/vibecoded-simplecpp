@@ -46,7 +46,10 @@ self.addEventListener('message', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
-      if (key !== CACHE) await caches.delete(key);
+      // Keep the current app cache and the toolchain cache; the toolchain is
+      // large and managed separately by the compiler/worker warmup.
+      if (key === CACHE || key.startsWith('simplecpp-toolchain-')) continue;
+      if (key.startsWith('simplecpp-')) await caches.delete(key);
     }
     await self.clients.claim();
   })());
