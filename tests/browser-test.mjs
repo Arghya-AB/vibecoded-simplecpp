@@ -42,13 +42,13 @@ const inkPixels = () => page.evaluate(() => {
   return n;
 });
 
-/* 1. Blank starter: default first example with an empty canvas. */
+/* 1. Blank starter: default first example with an empty editor and canvas. */
 console.log('\nBlank example');
 check('blank example is first', (await page.inputValue('#example-select')) === 'Blank');
-await page.click('#run');
-await waitFinished();
-check('blank example has no output', !(await stdout()).trim(), JSON.stringify(await stdout()));
-check('blank example draws a blank canvas', (await inkPixels()) === 0, (await inkPixels()) + ' pixels');
+const blankCode = await page.evaluate(() =>
+  [...document.querySelectorAll('#editor .cm-line')].map(e => e.textContent).join('\n'));
+check('blank example has no code', blankCode === '', JSON.stringify(blankCode));
+check('blank example shows a blank canvas', (await inkPixels()) === 0, (await inkPixels()) + ' pixels');
 
 /* 2. Welcome: graphics, stdout and interactive stdin. */
 console.log('\nWelcome example');

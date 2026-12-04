@@ -23,9 +23,8 @@ npm run dev
 ```
 
 Open the URL printed by Vite (normally <http://localhost:5173>). The editor
-opens on **Blank**, a minimal program that shows an empty 500×500 canvas.
-**Welcome** is the second example; pick any example and press **Run** (or
-`Ctrl`/`Cmd` + `Enter`). The **Build** selector defaults to
+opens on **Blank**, an empty file with a blank canvas. **Welcome** is the second
+example; pick any example and press **Run** (or `Ctrl`/`Cmd` + `Enter`). The **Build** selector defaults to
 **Fast** (quick compiles); **Quality** trades compile time for a faster-running
 program.
 

@@ -1,12 +1,6 @@
 export const EXAMPLES = {
   'Blank': [
-    { name: 'main.cpp', content: `#include <simplecpp>
-
-int main() {
-  initCanvas("Blank", 500, 500);
-  return 0;
-}
-` },
+    { name: 'main.cpp', content: '' },
   ],
   'Welcome': [
     { name: 'main.cpp', content: `#include <simplecpp>
