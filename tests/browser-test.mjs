@@ -42,8 +42,17 @@ const inkPixels = () => page.evaluate(() => {
   return n;
 });
 
-/* 1. Welcome: graphics, stdout and interactive stdin. */
+/* 1. Blank starter: default first example with an empty canvas. */
+console.log('\nBlank example');
+check('blank example is first', (await page.inputValue('#example-select')) === 'Blank');
+await page.click('#run');
+await waitFinished();
+check('blank example has no output', !(await stdout()).trim(), JSON.stringify(await stdout()));
+check('blank example draws a blank canvas', (await inkPixels()) === 0, (await inkPixels()) + ' pixels');
+
+/* 2. Welcome: graphics, stdout and interactive stdin. */
 console.log('\nWelcome example');
+await page.selectOption('#example-select', 'Welcome');
 await page.fill('#term-input', 'Alice');
 await page.click('#run');
 await waitFinished();
@@ -369,6 +378,59 @@ await page.keyboard.press('Shift+Tab');
 const outdented = await page.evaluate(() =>
   [...document.querySelectorAll('#editor .cm-line')].map(e => e.textContent).join('\n'));
 check('Shift+Tab removes the indentation', outdented === 'x', JSON.stringify(outdented));
+
+/* 17. Ctrl/Cmd + +/- adjusts the editor font without zooming the page. */
+console.log('\nEditor font size');
+const editorFontSizePx = () => page.locator('#editor .cm-editor')
+  .evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+const fontBefore = await editorFontSizePx();
+await page.keyboard.press('Control+Equal');
+const fontEqual = await editorFontSizePx();
+check('Ctrl+= enlarges editor font', fontEqual === fontBefore + 1, `${fontBefore} -> ${fontEqual}`);
+await page.keyboard.press('Control+Shift+Equal');
+const fontPlus = await editorFontSizePx();
+check('Ctrl++ enlarges editor font', fontPlus === fontEqual + 1, `${fontEqual} -> ${fontPlus}`);
+await page.keyboard.press('Control+Minus');
+const fontMinus = await editorFontSizePx();
+check('Ctrl+- shrinks editor font', fontMinus === fontPlus - 1, `${fontPlus} -> ${fontMinus}`);
+await page.keyboard.press('Control+0');
+check('Ctrl+0 resets editor font', (await editorFontSizePx()) === fontBefore, String(await editorFontSizePx()));
+
+/* 18. The fullest frame survives program exit after getClick() steps. */
+console.log('\nFinal frame retention');
+await page.locator('#editor .cm-content').click();
+await page.keyboard.press('ControlOrMeta+A');
+await page.keyboard.insertText(
+  '#include <simplecpp>\n' +
+  'int main() {\n' +
+  '  turtleSim();\n' +
+  '  repeat(4) {\n' +
+  '    forward(100);\n' +
+  '    left(90);\n' +
+  '    getClick();\n' +
+  '  }\n' +
+  '  return 0;\n' +
+  '}');
+await page.click('#run');
+await page.waitForFunction(() => /Turtle Simulator/.test(document.getElementById('canvas-title').textContent),
+  null, { timeout: 90000 });
+for (let i = 0; i < 4; i++) {
+  await page.locator('#canvas').click({ position: { x: 20 + i * 20, y: 20 } });
+  await page.waitForTimeout(300);
+}
+await waitFinished();
+const darkNear = (x, y) => page.evaluate(([px, py]) => {
+  const d = document.getElementById('canvas').getContext('2d').getImageData(px - 3, py - 3, 7, 7).data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4)
+    if (d[i] < 100 && d[i + 1] < 100 && d[i + 2] < 100) n++;
+  return n;
+}, [x, y]);
+const strokePixels = await Promise.all([
+  darkNear(300, 250), darkNear(350, 200), darkNear(300, 150), darkNear(250, 200),
+]);
+check('all four strokes survive program exit', strokePixels.every(n => n > 0),
+  JSON.stringify(strokePixels));
 
 check('no uncaught browser errors', consoleErrors.length === 0, JSON.stringify(consoleErrors.slice(0, 3)));
 

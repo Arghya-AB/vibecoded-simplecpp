@@ -1,4 +1,13 @@
 export const EXAMPLES = {
+  'Blank': [
+    { name: 'main.cpp', content: `#include <simplecpp>
+
+int main() {
+  initCanvas("Blank", 500, 500);
+  return 0;
+}
+` },
+  ],
   'Welcome': [
     { name: 'main.cpp', content: `#include <simplecpp>
 
@@ -268,5 +277,5 @@ void fract::hilbertCurve(double step, int sign, int level) {
 };
 
 export function defaultFiles() {
-  return EXAMPLES['Welcome'].map(f => ({ ...f }));
+  return EXAMPLES[Object.keys(EXAMPLES)[0]].map(f => ({ ...f }));
 }

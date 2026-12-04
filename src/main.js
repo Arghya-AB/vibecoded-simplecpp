@@ -36,7 +36,7 @@ const view = new EditorView({
     EditorView.updateListener.of(u => {
       if (u.docChanged) files[active].content = u.state.doc.toString();
     }),
-    EditorView.theme({ '&': { fontSize: '13px' }, '.cm-content': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' } }),
+    EditorView.theme({ '&': { fontSize: 'var(--editor-font-size, 13px)' }, '.cm-content': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' } }),
   ],
   parent: $('editor'),
 });
@@ -305,14 +305,20 @@ function makeLayer(w, h) {
 }
 
 function inkScore(canvasSource) {
-  if (!ctxScore) {
+  // Score at full resolution. Downscaling to 64x64 blurs thin 2px lines into
+  // near-white pixels, so several strokes can score identically and an early,
+  // incomplete frame wins. Full-resolution counting is cheap here because a
+  // frame is only presented a handful of times per run.
+  if (!ctxScore || scoreCanvas.width !== canvasSource.width ||
+      scoreCanvas.height !== canvasSource.height) {
     scoreCanvas = document.createElement('canvas');
-    scoreCanvas.width = scoreCanvas.height = 64;
+    scoreCanvas.width = canvasSource.width;
+    scoreCanvas.height = canvasSource.height;
     ctxScore = scoreCanvas.getContext('2d', { willReadFrequently: true });
   }
-  ctxScore.clearRect(0, 0, 64, 64);
-  ctxScore.drawImage(canvasSource, 0, 0, 64, 64);
-  const d = ctxScore.getImageData(0, 0, 64, 64).data;
+  ctxScore.clearRect(0, 0, scoreCanvas.width, scoreCanvas.height);
+  ctxScore.drawImage(canvasSource, 0, 0);
+  const d = ctxScore.getImageData(0, 0, scoreCanvas.width, scoreCanvas.height).data;
   let n = 0;
   for (let i = 0; i < d.length; i += 4)
     if (d[i + 3] > 0 && (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250)) n++;
@@ -354,7 +360,9 @@ function paint(cmd) {
       // Keep whichever presented frame contained the most drawing.
       {
         const score = inkScore(frameCanvas);
-        if (score > bestScore) {
+        // Ties go to the newer frame: it has the same drawing but a more recent
+        // turtle/sprite state, and a later empty frame will still lose on ink.
+        if (score >= bestScore) {
           bestScore = score;
           ctxBest.clearRect(0, 0, bestFrame.width, bestFrame.height);
           ctxBest.drawImage(frameCanvas, 0, 0);
@@ -530,10 +538,30 @@ function run() {
   });
 }
 $('run').onclick = run;
+
+const DEFAULT_EDITOR_FONT = 13;
+let editorFontSize = DEFAULT_EDITOR_FONT;
+function setEditorFontSize(size) {
+  editorFontSize = Math.max(10, Math.min(32, size));
+  document.documentElement.style.setProperty('--editor-font-size', editorFontSize + 'px');
+  setStatus(`Editor font: ${editorFontSize}px.`);
+  view.requestMeasure();
+}
+
 window.addEventListener('keydown', (e) => {
   if (!(e.ctrlKey || e.metaKey)) return;
   if (e.key === 'Enter') { e.preventDefault(); run(); }
   else if (e.shiftKey && (e.key === 'F' || e.key === 'f')) { e.preventDefault(); formatActiveFile(); }
+  else if (e.code === 'Equal' || e.code === 'NumpadAdd' || e.key === '+') {
+    e.preventDefault();
+    setEditorFontSize(editorFontSize + 1);
+  } else if (e.code === 'Minus' || e.code === 'NumpadSubtract' || e.key === '-') {
+    e.preventDefault();
+    setEditorFontSize(editorFontSize - 1);
+  } else if (e.code === 'Digit0' || e.code === 'Numpad0' || e.key === '0') {
+    e.preventDefault();
+    setEditorFontSize(DEFAULT_EDITOR_FONT);
+  }
 });
 
 function sendStdin() {

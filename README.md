@@ -22,8 +22,10 @@ npm install
 npm run dev
 ```
 
-Open the URL printed by Vite (normally <http://localhost:5173>). Pick an example
-and press **Run** (or `Ctrl`/`Cmd` + `Enter`). The **Build** selector defaults to
+Open the URL printed by Vite (normally <http://localhost:5173>). The editor
+opens on **Blank**, a minimal program that shows an empty 500×500 canvas.
+**Welcome** is the second example; pick any example and press **Run** (or
+`Ctrl`/`Cmd` + `Enter`). The **Build** selector defaults to
 **Fast** (quick compiles); **Quality** trades compile time for a faster-running
 program.
 
@@ -105,7 +107,8 @@ The **Format** button next to the file tabs (or `Ctrl`/`Cmd` + `Shift` + `F`)
 runs real clang-format in WebAssembly on the active file. The download button
 beside **+** saves that file with its exact tab name. In the editor, **Tab**
 inserts four spaces and **Shift+Tab** outdents without moving focus out of the
-editor.
+editor. **Ctrl/Cmd + +** enlarges the editor font, **Ctrl/Cmd + -** shrinks it,
+and **Ctrl/Cmd + 0** resets it.
 While a program is running, **Run** stays disabled and **Stop** terminates it;
 the editor and console are immediately usable again. Drag the borders between
 the editor/output and graphics/console to resize those panels; double-click a
