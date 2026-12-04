@@ -16,7 +16,11 @@
         navigator.serviceWorker.register(new URL('coi-serviceworker.js', scope).href, { scope: scope })
           .then(function (reg) {
             var hadController = !!navigator.serviceWorker.controller;
-            var refreshing = false;
+            function reloadOnce() {
+              if (sessionStorage.getItem('coi-sw-reload')) return;
+              sessionStorage.setItem('coi-sw-reload', '1');
+              location.reload();
+            }
             function promptUpdate(worker) {
               if (!worker) return;
               worker.addEventListener('statechange', function () {
@@ -25,14 +29,17 @@
             }
             if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
             reg.addEventListener('updatefound', function () { promptUpdate(reg.installing); });
-            navigator.serviceWorker.addEventListener('controllerchange', function () {
-              if (refreshing) return;
-              refreshing = true;
-              // First install needs a reload to get COOP/COEP; updates reload to
-              // keep app shell and cached assets in sync.
-              location.reload();
+            navigator.serviceWorker.addEventListener('controllerchange', reloadOnce);
+            return navigator.serviceWorker.ready.then(function () {
+              // The SW can become active before the listeners above are attached.
+              // Without a reload it won't control this page and COOP/COEP won't
+              // apply, which silently disables SharedArrayBuffer stdin/events.
+              if (navigator.serviceWorker.controller) {
+                sessionStorage.removeItem('coi-sw-reload');
+              } else {
+                reloadOnce();
+              }
             });
-            return navigator.serviceWorker.ready;
           })
           .catch(function () { /* Local/offline-only mode still works. */ });
       }

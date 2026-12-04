@@ -29,6 +29,8 @@ await page.waitForTimeout(1500);
 await page.waitForSelector('#editor .cm-content', { timeout: 30000 });
 check('cross-origin isolated (SharedArrayBuffer available)',
   await page.evaluate(() => typeof SharedArrayBuffer !== 'undefined'));
+check('stdin/events use SharedArrayBuffer', /stdin\/events: shared/.test(await page.locator('#env-info').textContent()),
+  await page.locator('#env-info').textContent());
 check('page title is Simplecpp', (await page.title()) === 'Simplecpp');
 check('build mode defaults to Fast', (await page.inputValue('#build-mode')) === 'fast');
 check('stop button starts disabled', !(await page.isEnabled('#stop')));
